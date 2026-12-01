@@ -1,0 +1,56 @@
+name: Build Telegram iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /Applications/Xcode_14*.app
+          sudo rm -rf /Applications/Xcode_15.0*.app
+          sudo rm -rf /Applications/Android*
+          sudo rm -rf /Users/runner/Library/Android*
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /usr/share/dotnet
+          df -h
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Generate build configuration
+        run: |
+          cat << 'EOF' > build-system/Make/BuildConfig.json
+          {
+            "bundle_id": "com.ramil.mygram",
+            "api_id": "2040",
+            "api_hash": "b18441a1ff607e10a989891a5462e627",
+            "team_id": "",
+            "app_center_id": "",
+            "is_internal_build": "true",
+            "is_appstore_build": "false",
+            "appstore_id": "686449807",
+            "app_specific_url_scheme": "tg"
+          }
+          EOF
+
+      - name: Build IPA via Make.py
+        run: |
+          python3 build-system/Make/Make.py \
+            --overrideXcodeVersion \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            build \
+            --configurationPath="build-system/Make/BuildConfig.json" \
+            --codesigningInformationPath="build-system/fake-codesigning" \
+            --buildNumber=10001 \
+            --configuration=release_arm64
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyTelegram-iOS
+          path: bazel-bin/Telegram/Telegram.ipa
